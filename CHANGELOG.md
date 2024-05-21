@@ -2,6 +2,7 @@
 
 ## v0.3.0 (2024-05-21)
 
+* document extra configuration file parameters
 * add **allowed_ignored_errors** config parameter to define the
   number of errors allowed to ignores while backup-ing and do not
   interrupt on the first error.

@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+from botocore.exceptions import ClientError
 from freezegun import freeze_time
 
 from nc_s3_backup.api.backup import (
@@ -35,14 +36,25 @@ def patch_path_get(request):
     request.addfinalizer(unpatch_pathlib)
 
 
+RAISED = 0
+
+
 @pytest.fixture()
 def patch_stat_result(request):
-    def patching(etag_value):
+    def patching(etag_value, raising=None, exception=None):
+        if not exception:
+            exception = ClientError({}, "HeadObject")
+
         @property
         def etag(self):
+            global RAISED
+            if raising is not None and RAISED < raising:
+                RAISED += 1
+                raise exception
             return etag_value
 
         stat_result.etag = etag
+        RAISED = 0
 
         def unpatch_stat_result():
             stat_result.etag = None
@@ -146,7 +158,11 @@ def _test_backup_file(
 
     nc_backup = NextcloudS3Backup(
         DaoNextcloudFiles("postgres://test"),
-        config=NextCloudS3BackupConfig(mapping=[nc_dir_conf], backup_date_format="%y"),
+        config=NextCloudS3BackupConfig(
+            mapping=[nc_dir_conf],
+            backup_date_format="%y",
+            s3_head_object_interval_s=0.01,
+        ),
     )
     nc_backup.populate_sha1_file_per_inode(nc_dir_conf)
     local_file = (
@@ -286,6 +302,52 @@ def test_backup_without_sha1_etag_sha1_present_file_create_link(
     assert etag_repo.exists()
     assert etag_repo.is_file()
     assert repo.stat().st_ino == local.stat().st_ino == etag_repo.stat().st_ino
+
+
+@mock.patch("nc_s3_backup.api.db.Dao")
+def test_backup_without_sha1_etag_sha1_present_file_create_link_with_retry(
+    dao_mock, tmpdir, patch_path_get, patch_stat_result
+):
+    patch_stat_result(
+        "dd0a2a1748da571835f70c95340aa6a7-2",
+        raising=2,
+    )
+    res, s3, repo, local, etag_repo = _test_backup_file(
+        Path(str(tmpdir)),
+        s3_present=True,
+        repo_present=True,
+        etag_repo_present=False,
+        etag="ETAG:dd0a2a1748da571835f70c95340aa6a7-2",
+        checksum="",
+    )
+    assert res == local
+    assert s3.exists()
+    assert repo.exists()
+    assert repo.is_file()
+    assert local.exists()
+    assert local.is_file()
+    assert etag_repo.exists()
+    assert etag_repo.is_file()
+    assert repo.stat().st_ino == local.stat().st_ino == etag_repo.stat().st_ino
+
+
+@mock.patch("nc_s3_backup.api.db.Dao")
+def test_backup_without_sha1_etag_sha1_present_but_s3_not_found(
+    dao_mock, tmpdir, patch_path_get, patch_stat_result
+):
+    patch_stat_result(
+        "dd0a2a1748da571835f70c95340aa6a7-2",
+        raising=12,
+    )
+    with pytest.raises(ClientError, match="Unknown"):
+        res, s3, repo, local, etag_repo = _test_backup_file(
+            Path(str(tmpdir)),
+            s3_present=True,
+            repo_present=True,
+            etag_repo_present=False,
+            etag="ETAG:dd0a2a1748da571835f70c95340aa6a7-2",
+            checksum="",
+        )
 
 
 @mock.patch("nc_s3_backup.api.db.Dao")

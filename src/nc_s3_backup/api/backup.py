@@ -2,6 +2,7 @@ import hashlib
 import logging
 import os
 import statistics
+import time
 from collections import namedtuple
 from dataclasses import dataclass
 from datetime import datetime
@@ -293,7 +294,7 @@ class NextcloudS3Backup:
                 nc_file,
                 dir_config,
                 s3_path,
-                f"ETAG:{s3_path.stat().etag}",
+                f"ETAG:{self._get_s3_stat_etag(s3_path)}",
             )
         else:
             logger.warning(
@@ -303,6 +304,33 @@ class NextcloudS3Backup:
                 s3_path,
             )
             return
+
+    def _get_s3_stat_etag(
+        self,
+        s3_path: Path,
+    ):
+        """retry"""
+        etag = None
+        latest_exception = None
+        for tries in range(0, self.config.s3_head_object_retries):
+            try:
+                etag = s3_path.stat().etag
+                break
+            except Exception as ex:
+                logging.warning(
+                    "(try %d/%d) Ignoring following error while getting etag "
+                    "on %s (waiting %ds before retry): %r",
+                    tries + 1,
+                    self.config.s3_head_object_retries,
+                    s3_path,
+                    self.config.s3_head_object_interval_s,
+                    etag,
+                )
+                latest_exception = ex
+                time.sleep(self.config.s3_head_object_interval_s)
+        else:
+            raise latest_exception
+        return etag
 
     @timer
     def _find_sha1_from_inode(

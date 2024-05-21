@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.0 (2024-05-21)
+
+* add retry mechanism while retrieving S3 ETAG file information
+
 ## v0.2.1 (2023-04-26)
 
 * improving perf while backup file without sha1

@@ -20,4 +20,9 @@ class NextCloudS3BackupConfig:
 
     backup_date_format: str = "%y%m%d-%H%M"
     excluded_mimetype_ids: List[int] = field(default_factory=list)
+    s3_head_object_retries: int = 10
+    """Number of retry while retrieve s3_path.stat().etag value"""
+    s3_head_object_interval_s: float = 3
+    """Number of second to wait between two try"""
+
     mapping: List[NextcloudDirectoryConfig] = field(default_factory=list)

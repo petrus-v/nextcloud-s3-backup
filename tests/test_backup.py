@@ -103,6 +103,118 @@ def test_backup(dao_mock, backup_mock):
         ]
 
 
+@mock.patch("nc_s3_backup.api.backup.NextcloudS3Backup._backup_file")
+@mock.patch("nc_s3_backup.api.db.Dao")
+def test_backup_with_errors_raise(dao_mock, backup_mock):
+
+    nc_dir_conf = NextcloudDirectoryConfig(
+        storage_id=2,
+        user_name="pverkest",
+        bucket="s3://test-bucket",
+        nextcloud_path="files/",
+        backup_root_path="/var/lib/backups/nextcloud/",
+    )
+
+    f1 = NextcloudFile(
+        fileid=1,
+        storage=2,
+        path="files/1.txt",
+        checksum="SHA1:00dea5ca03e5597312d44b767b4c1394d34d1623",
+        size=2,
+    )
+    f2 = NextcloudFile(
+        fileid=2,
+        storage=2,
+        path="files/2.txt",
+        checksum="SHA1:0d3ra5ca03e5597312d44b767b4c1394d34d14df",
+        size=5,
+    )
+    f3 = NextcloudFile(
+        fileid=3,
+        storage=2,
+        path="files/3.txt",
+        checksum="SHA1:0d3ra5ca03e5597312d44b767b4c1394d34d14df",
+        size=5,
+    )
+    with mock.patch(
+        "nc_s3_backup.api.db.DaoNextcloudFiles.get_nc_subtree",
+        return_value=[f1, f2, f3],
+    ):
+        nc_backup = NextcloudS3Backup(
+            DaoNextcloudFiles("postgres://test"),
+            config=NextCloudS3BackupConfig(
+                allowed_ignored_errors=2, mapping=[nc_dir_conf]
+            ),
+        )
+
+        def backup_file_side_effect(nc_file, *args, **kwargs):
+            raise Exception(f"Testing raising on fileid: {nc_file.fileid}")
+
+        backup_mock.side_effect = backup_file_side_effect
+        with pytest.raises(Exception, match="Testing raising on fileid: 3"):
+            nc_backup.backup()
+
+
+@mock.patch("nc_s3_backup.api.backup.NextcloudS3Backup._backup_file")
+@mock.patch("nc_s3_backup.api.db.Dao")
+def test_backup_with_errors_not_raising(dao_mock, backup_mock):
+
+    nc_dir_conf = NextcloudDirectoryConfig(
+        storage_id=2,
+        user_name="pverkest",
+        bucket="s3://test-bucket",
+        nextcloud_path="files/",
+        backup_root_path="/var/lib/backups/nextcloud/",
+    )
+
+    f1 = NextcloudFile(
+        fileid=1,
+        storage=2,
+        path="files/1.txt",
+        checksum="SHA1:00dea5ca03e5597312d44b767b4c1394d34d1623",
+        size=2,
+    )
+    f2 = NextcloudFile(
+        fileid=2,
+        storage=2,
+        path="files/2.txt",
+        checksum="SHA1:0d3ra5ca03e5597312d44b767b4c1394d34d14df",
+        size=5,
+    )
+    f3 = NextcloudFile(
+        fileid=3,
+        storage=2,
+        path="files/3.txt",
+        checksum="SHA1:0d3ra5ca03e5597312d44b767b4c1394d34d14df",
+        size=5,
+    )
+    with mock.patch(
+        "nc_s3_backup.api.db.DaoNextcloudFiles.get_nc_subtree",
+        return_value=[f1, f2, f3],
+    ):
+        nc_backup = NextcloudS3Backup(
+            DaoNextcloudFiles("postgres://test"),
+            config=NextCloudS3BackupConfig(
+                allowed_ignored_errors=2, mapping=[nc_dir_conf]
+            ),
+        )
+
+        def backup_file_side_effect(nc_file, *args, **kwargs):
+            if nc_file.fileid in [
+                2,
+            ]:
+                raise Exception(f"Testing raising on fileid: {nc_file.fileid}")
+            return
+
+        backup_mock.side_effect = backup_file_side_effect
+        nc_backup.backup()
+        backup_mock.mock_calls == [
+            mock.call(f1, nc_dir_conf),
+            mock.call(f2, nc_dir_conf),
+            mock.call(f3, nc_dir_conf),
+        ]
+
+
 def _test_backup_file(
     test_dir,
     s3_present=True,

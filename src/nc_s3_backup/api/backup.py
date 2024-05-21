@@ -43,7 +43,7 @@ class NextcloudS3Backup:
 
     dao: DaoNextcloudFiles
     config: NextCloudS3BackupConfig
-
+    _backup_exceptions = 0
     _current_backup_formatted_date: datetime = None
 
     _sha1_file_per_inode: Dict[int, Path] = None
@@ -81,12 +81,14 @@ class NextcloudS3Backup:
 
     def backup(self):
         logger.info("%s mapping to backup", len(self.config.mapping))
+        self._backup_exceptions = 0
         for dir_config in self.config.mapping:
             self.populate_sha1_file_per_inode(dir_config)
             self._backup_directory(dir_config)
 
         self.print_timer_info()
-        logger.info("Backup done")
+        logger.info("Backup done (with %d errors)", self._backup_exceptions)
+        return self._backup_exceptions
 
     @property
     def distinct_backup_root_paths(self):
@@ -182,7 +184,20 @@ class NextcloudS3Backup:
             dir_config.nextcloud_path,
             self.config.excluded_mimetype_ids,
         ):
-            self._backup_file(nc_file, dir_config)
+            try:
+                self._backup_file(nc_file, dir_config)
+            except Exception as ex:
+                self._backup_exceptions += 1
+                if self._backup_exceptions > self.config.allowed_ignored_errors:
+                    raise ex
+                else:
+                    logging.warning(
+                        "Ignoring (%d/%d allowed ignored errors) file %s with error: %r",
+                        self._backup_exceptions,
+                        self.config.allowed_ignored_errors,
+                        nc_file,
+                        ex,
+                    )
 
     @timer
     def _backup_file(

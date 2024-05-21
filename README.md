@@ -276,6 +276,10 @@ Following extra params exist on top of the config file
   > (1 row)
   > ```
 
+- **allowed_ignored_errors**: Number of errors allowed to ignores while backuping and do not interrupt
+  on the first error (default: `0`). If you allow some errors, in any case if there is one
+  exception while backup-ing a file the program will exit with error code 99.
+
 The two following params are a bit expiremental and hacky, I don't know why my S3 provider
 sometimes return a 404 while getting headobject method to retrieve S3 Etag information.
 Boto3 doesn't seem to apply retry rules on that uri, so we implement one:

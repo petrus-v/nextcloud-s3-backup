@@ -2,6 +2,9 @@
 
 ## v0.3.0 (2024-05-21)
 
+* add **allowed_ignored_errors** config parameter to define the
+  number of errors allowed to ignores while backup-ing and do not
+  interrupt on the first error.
 * add retry mechanism while retrieving S3 ETAG file information
 
 ## v0.2.1 (2023-04-26)

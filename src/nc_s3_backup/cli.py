@@ -201,9 +201,11 @@ def parse_setup_s3(arguments):
         use_threads=not arguments.s3_no_threads,
         multipart_threshold=arguments.s3_multipart_threshold_mb * MB,
         multipart_chunksize=arguments.s3_multipart_chunksize_mb * MB,
-        max_bandwidth=arguments.s3_max_bandwidth_mb * MB
-        if arguments.s3_max_bandwidth_mb
-        else None,
+        max_bandwidth=(
+            arguments.s3_max_bandwidth_mb * MB
+            if arguments.s3_max_bandwidth_mb
+            else None
+        ),
         max_concurrency=arguments.s3_max_concurrency,
         num_download_attempts=arguments.s3_num_download_attempts,
         max_io_queue=arguments.s3_max_io_queue_mb * MB,
@@ -292,9 +294,13 @@ def main(testing: bool = False):
     arguments.config.close()
     dao = DaoNextcloudFiles(arguments.pg_dsn, schema=arguments.pg_schema)
     nextcloud_s3_backup = NextcloudS3Backup(dao, config)
-    nextcloud_s3_backup.backup()
+    errors = nextcloud_s3_backup.backup()
     if testing:
         return nextcloud_s3_backup
+    if errors > 0:
+        # at least one error leaves unsuccessful program
+        logger.error("%d file(s) didn't backup properly", errors)
+        exit(code="99")
 
 
 def purge(testing: bool = False):

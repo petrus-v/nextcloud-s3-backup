@@ -25,4 +25,7 @@ class NextCloudS3BackupConfig:
     s3_head_object_interval_s: float = 3.0
     """Number of second to wait between two try"""
 
+    allowed_ignored_errors: int = 0
+    """Number of allowed ignored errors while saving files"""
+
     mapping: List[NextcloudDirectoryConfig] = field(default_factory=list)

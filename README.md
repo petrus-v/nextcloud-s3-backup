@@ -109,7 +109,7 @@ Once the script has been executed you will get the following tree:
 - User should provide a config file to tell what to backup where
 - file system that allow hard link.
 
-**Processus**:
+**Process**:
 
 - for each mapping defined in config file
   - for each files matching path and mimetype restrictions
@@ -259,6 +259,29 @@ Optional add mapping:
                         Root path where to backup files (default: None)
 
 ```
+
+Following extra params exist on top of the config file
+
+- **backup_date_format**: Snapshot date format directory name (ie: `"%y%m"`), default: `"%y%m%d-%H%M"`
+- **excluded_mimetype_ids**: List of mimetypes to exclude while retrieving
+  files to backup from nextcloud SQL table (ie: [15, 84]). **You must at least exclude directory**.
+
+  > **Note** in my config file I'm using `excluded_mimetype_ids: [2]` where
+  >
+  > ```sql
+  > # select * from oc_mimetypes where id = 2;
+  > id |       mimetype
+  > ----+----------------------
+  >   2 | httpd/unix-directory
+  > (1 row)
+  > ```
+
+The two following params are a bit expiremental and hacky, I don't know why my S3 provider
+sometimes return a 404 while getting headobject method to retrieve S3 Etag information.
+Boto3 doesn't seem to apply retry rules on that uri, so we implement one:
+
+- **s3_head_object_retries**: number retries allowed (default: `10`)
+- **s3_head_object_interval_s**: time to wait between two tries (default: `3.0` second)
 
 ## Contributors ✨
 

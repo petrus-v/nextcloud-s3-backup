@@ -27,7 +27,7 @@ def logging_params(parser):
     logging_group.add_argument(
         "-f",
         "--logging-file",
-        type=argparse.FileType("r"),
+        type=Path,
         help="Logging configuration file, (logging-level and logging-format "
         "are ignored if provide)",
     )
@@ -230,7 +230,7 @@ def main(testing: bool = False):
     )
     parser.add_argument(
         "config",
-        type=argparse.FileType("r"),
+        type=Path,
         help=(
             "Nextcloud S3 backup config file is a json/yaml file that "
             "contains mapping of directories to backup."
@@ -247,14 +247,14 @@ def main(testing: bool = False):
     )
     if arguments.logging_file:
         try:
-            json_config = json.loads(arguments.logging_file.read())
+            json_config = json.loads(arguments.logging_file.read_text())
             logging.config.dictConfig(json_config)
         except json.JSONDecodeError:
-            logging.config.fileConfig(arguments.logging_file.name)
+            logging.config.fileConfig(str(arguments.logging_file))
 
     parse_setup_s3(arguments)
-    config = parse_config(arguments.config)
-    arguments.config.close()
+    with arguments.config.open("r") as config_file:
+        config = parse_config(config_file)
     dao = DaoNextcloudFiles(arguments.pg_dsn, schema=arguments.pg_schema)
     nextcloud_s3_backup = NextcloudS3Backup(dao, config)
     errors = nextcloud_s3_backup.backup()
@@ -280,7 +280,7 @@ def purge(testing: bool = False):
     )
     parser.add_argument(
         "config",
-        type=argparse.FileType("r"),
+        type=Path,
         help=(
             "Nextcloud S3 backup config file is a json/yaml file that "
             "contains mapping of directories to backup."
@@ -295,13 +295,13 @@ def purge(testing: bool = False):
     )
     if arguments.logging_file:
         try:
-            json_config = json.loads(arguments.logging_file.read())
+            json_config = json.loads(arguments.logging_file.read_text())
             logging.config.dictConfig(json_config)
         except json.JSONDecodeError:
-            logging.config.fileConfig(arguments.logging_file.name)
+            logging.config.fileConfig(str(arguments.logging_file))
 
-    config = parse_config(arguments.config)
-    arguments.config.close()
+    with arguments.config.open("r") as config_file:
+        config = parse_config(config_file)
     nextcloud_s3_backup = NextcloudS3Backup(None, config)
     nextcloud_s3_backup.purge()
     if testing:
@@ -363,7 +363,7 @@ def config_helper():
     )
     parser.add_argument(
         "config",
-        type=argparse.FileType("r"),
+        type=Path,
         help=(
             "Nextcloud S3 backup config file is a json/yaml file that "
             "contains mapping of directories to backup."
@@ -371,8 +371,8 @@ def config_helper():
     )
 
     arguments = parser.parse_args()
-    config = parse_config(arguments.config)
-    arguments.config.close()
+    with arguments.config.open("r") as config_file:
+        config = parse_config(config_file)
     if any(
         [
             arguments.storage_id,

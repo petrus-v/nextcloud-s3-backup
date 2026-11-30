@@ -18,7 +18,6 @@ from nc_s3_backup.api.backup import (
 from nc_s3_backup.api.config import NextcloudDirectoryConfig, NextCloudS3BackupConfig
 from nc_s3_backup.api.db import DaoNextcloudFiles, NextcloudFile
 
-
 RAISED = 0
 
 
@@ -610,6 +609,8 @@ def test_compute_sha1_streams_file(tmp_path):
     sample.write_bytes(content)
     expected = f"SHA1:{hashlib.sha1(content).hexdigest()}"
     with mock.patch.object(
-        Path, "read_bytes", side_effect=AssertionError("read_bytes should not be called")
+        Path,
+        "read_bytes",
+        side_effect=AssertionError("read_bytes should not be called"),
     ):
         assert NextcloudS3Backup._compute_sha1(sample) == expected

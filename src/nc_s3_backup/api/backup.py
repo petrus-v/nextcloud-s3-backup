@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from time import perf_counter
-from typing import Dict, List, Set
 
 from cloudpathlib import CloudPath
 
@@ -52,7 +51,7 @@ class NextcloudS3Backup:
     _backup_exceptions = 0
     _current_backup_formatted_date: datetime = None
 
-    _sha1_file_per_inode: Dict[int, Path] = None
+    _sha1_file_per_inode: dict[int, Path] = None
 
     @timer
     def populate_sha1_file_per_inode(self, dir_config: NextcloudDirectoryConfig):
@@ -65,8 +64,8 @@ class NextcloudS3Backup:
             self._sha1_file_per_inode = {}
 
     def _populate_sha1_file_per_inode(
-        self, directory: Path, inodes: Dict[int, Path] = None
-    ) -> Set[int]:
+        self, directory: Path, inodes: dict[int, Path] = None
+    ) -> set[int]:
         for child in directory.iterdir():
             if child.is_dir():
                 inodes = self._populate_sha1_file_per_inode(child, inodes=inodes)
@@ -137,7 +136,7 @@ class NextcloudS3Backup:
         )
 
     @timer
-    def _get_inodes(self, directory: Path, inodes: Set[int] = None) -> Set[int]:
+    def _get_inodes(self, directory: Path, inodes: set[int] = None) -> set[int]:
         if not inodes:
             inodes = set()
         for child in directory.iterdir():
@@ -149,8 +148,8 @@ class NextcloudS3Backup:
 
     @timer
     def _purge_directory(
-        self, repo_directory: Path, snapshots_inodes: Set[int]
-    ) -> List[PurgedFile]:
+        self, repo_directory: Path, snapshots_inodes: set[int]
+    ) -> list[PurgedFile]:
         purged = []
         for child in repo_directory.iterdir():
             if child.is_dir():
@@ -161,8 +160,8 @@ class NextcloudS3Backup:
 
     @timer
     def _purge_file(
-        self, repo_file: Path, snapshots_inodes: Set[int]
-    ) -> List[PurgedFile]:
+        self, repo_file: Path, snapshots_inodes: set[int]
+    ) -> list[PurgedFile]:
         unlink_file_stat = []
         if repo_file.stat().st_ino not in snapshots_inodes:
             unlink_file_stat.append(PurgedFile(size=repo_file.stat().st_size / GB))

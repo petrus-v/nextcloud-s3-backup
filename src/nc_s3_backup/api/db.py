@@ -1,7 +1,6 @@
 import logging
 from dataclasses import dataclass
 from pathlib import PurePath
-from typing import List
 
 import psycopg2
 from psycopg2.extensions import ISOLATION_LEVEL_SERIALIZABLE
@@ -75,7 +74,7 @@ class Dao:
 
     @classmethod
     def set_default_schema(cls, schema):
-        Dao._cr.execute("SET search_path TO %s" % schema)
+        Dao._cr.execute(f"SET search_path TO {schema}")
 
     @classmethod
     def commit(cls):
@@ -83,12 +82,12 @@ class Dao:
 
     @classmethod
     def add_save_point(cls, name=SAVEPOINT_NAME):
-        Dao._cr.execute("SAVEPOINT %s" % name)
+        Dao._cr.execute(f"SAVEPOINT {name}")
         Dao.set_default_schema(cls._schema)
 
     @classmethod
     def rollback_to_savepoint(cls, name=SAVEPOINT_NAME):
-        Dao._cr.execute("ROLLBACK TO SAVEPOINT %s" % name)
+        Dao._cr.execute(f"ROLLBACK TO SAVEPOINT {name}")
 
     @classmethod
     def rollback(cls):
@@ -117,8 +116,8 @@ class DaoNextcloudFiles(Dao):
     """Method to retrieve Nextcloud database information"""
 
     def get_nc_subtree(
-        self, storage_id: int, root_path: str, excluded_mimetype: List[int]
-    ) -> List[NextcloudFile]:
+        self, storage_id: int, root_path: str, excluded_mimetype: list[int]
+    ) -> list[NextcloudFile]:
         search_path = root_path + "%"
         # TODO: manage checksum null or empty
         query = """
@@ -130,10 +129,10 @@ class DaoNextcloudFiles(Dao):
         """
         self._cr.execute(
             query,
-            dict(
-                storage_id=storage_id,
-                path=search_path,
-                excluded_mimetype=tuple(excluded_mimetype),
-            ),
+            {
+                "storage_id": storage_id,
+                "path": search_path,
+                "excluded_mimetype": tuple(excluded_mimetype),
+            },
         )
         return [NextcloudFile(*r) for r in self._cr.fetchall()]

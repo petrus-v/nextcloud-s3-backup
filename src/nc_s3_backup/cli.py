@@ -34,7 +34,7 @@ def logging_params(parser):
     logging_group.add_argument("-l", "--logging-level", default="INFO")
     logging_group.add_argument(
         "--logging-format",
-        default="%(asctime)s - %(levelname)s (%(module)s%(funcName)s): " "%(message)s",
+        default="%(asctime)s - %(levelname)s (%(module)s%(funcName)s): %(message)s",
     )
 
 
@@ -43,7 +43,7 @@ def pg_params(parser):
     gp.add_argument(
         "--pg-dsn",
         help="Postgresql connection string",
-        default="postgresql:///nc-backup?application_name=%s" % parser.prog,
+        default=f"postgresql:///nc-backup?application_name={parser.prog}",
     )
     gp.add_argument("--pg-schema", help="Postgresql default schema", default="public")
 
@@ -187,20 +187,20 @@ def parse_setup_s3(arguments):
     KB = 1024
     MB = KB**2
 
-    transfer_config_params = dict(
-        use_threads=not arguments.s3_no_threads,
-        multipart_threshold=arguments.s3_multipart_threshold_mb * MB,
-        multipart_chunksize=arguments.s3_multipart_chunksize_mb * MB,
-        max_bandwidth=(
+    transfer_config_params = {
+        "use_threads": not arguments.s3_no_threads,
+        "multipart_threshold": arguments.s3_multipart_threshold_mb * MB,
+        "multipart_chunksize": arguments.s3_multipart_chunksize_mb * MB,
+        "max_bandwidth": (
             arguments.s3_max_bandwidth_mb * MB
             if arguments.s3_max_bandwidth_mb
             else None
         ),
-        max_concurrency=arguments.s3_max_concurrency,
-        num_download_attempts=arguments.s3_num_download_attempts,
-        max_io_queue=arguments.s3_max_io_queue_mb * MB,
-        io_chunksize=arguments.s3_io_chunksize_mb * MB,
-    )
+        "max_concurrency": arguments.s3_max_concurrency,
+        "num_download_attempts": arguments.s3_num_download_attempts,
+        "max_io_queue": arguments.s3_max_io_queue_mb * MB,
+        "io_chunksize": arguments.s3_io_chunksize_mb * MB,
+    }
 
     client_kwargs = {
         "boto3_transfer_config": TransferConfig(**transfer_config_params),

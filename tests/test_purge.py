@@ -272,15 +272,11 @@ def test_purge_sha1(
 def _assert_repo_state(
     sha1_files, expected_existing_files=None, expected_missing_files=None
 ):
-    assert all(
-        [sha1_files[f].exists() for f in expected_existing_files]
-    ), "Following file is missing but expected present: {!r}".format(
-        [f for f in expected_existing_files if not sha1_files[f].exists()],
+    assert all(sha1_files[f].exists() for f in expected_existing_files), (
+        f"Following file is missing but expected present: {[f for f in expected_existing_files if not sha1_files[f].exists()]!r}"
     )
-    assert all(
-        [not sha1_files[f].exists() for f in expected_missing_files]
-    ), "Following file is present but expected missing: {!r}".format(
-        [f for f in expected_missing_files if sha1_files[f].exists()],
+    assert all(not sha1_files[f].exists() for f in expected_missing_files), (
+        f"Following file is present but expected missing: {[f for f in expected_missing_files if sha1_files[f].exists()]!r}"
     )
 
 
@@ -331,13 +327,9 @@ def test_purge_etag(
         config=config,
     )
     backup.purge()
-    assert all(
-        [(tmp / f).exists() for f in expected_existing_files]
-    ), "Following file is missing but expected present: {!r}".format(
-        [f for f in expected_existing_files if not (tmp / f).exists()],
+    assert all((tmp / f).exists() for f in expected_existing_files), (
+        f"Following file is missing but expected present: {[f for f in expected_existing_files if not (tmp / f).exists()]!r}"
     )
-    assert all(
-        [not (tmp / f).exists() for f in expected_missing_files]
-    ), "Following file is present but expected missing: {!r}".format(
-        [f for f in expected_missing_files if (tmp / f).exists()],
+    assert all(not (tmp / f).exists() for f in expected_missing_files), (
+        f"Following file is present but expected missing: {[f for f in expected_missing_files if (tmp / f).exists()]!r}"
     )

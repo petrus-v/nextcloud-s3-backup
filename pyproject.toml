@@ -31,7 +31,6 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/petrus-v/nextcloud-s3-backup"
-Documentation = "https://nextcloud-s3-backup.readthedocs.io"
 "Bug Tracker" = "https://github.com/petrus-v/nextcloud-s3-backup/issues"
 Changelog = "https://github.com/petrus-v/nextcloud-s3-backup/blob/main/CHANGELOG.md"
 
@@ -45,11 +44,6 @@ dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "freezegun>=1.5",
-]
-docs = [
-    "myst-parser>=4.0",
-    "sphinx>=8.0",
-    "sphinx-rtd-theme>=3.0",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -147,14 +141,7 @@ no_implicit_optional = true
 show_error_codes = true
 warn_unreachable = true
 warn_unused_ignores = true
-exclude = [
-    "docs/.*",
-]
 
 [[tool.mypy.overrides]]
 module = "tests.*"
 allow_untyped_defs = true
-
-[[tool.mypy.overrides]]
-module = "docs.*"
-ignore_errors = true

@@ -4,9 +4,6 @@
   <a href="https://github.com/petrus-v/nextcloud-s3-backup/actions/workflows/ci.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/petrus-v/nextcloud-s3-backup/ci.yml?branch=main&label=CI&logo=github&style=flat-square" alt="CI Status">
   </a>
-  <a href="https://nextcloud-s3-backup.readthedocs.io">
-    <img src="https://img.shields.io/readthedocs/nextcloud-s3-backup.svg?logo=read-the-docs&logoColor=fff&style=flat-square" alt="Documentation Status">
-  </a>
   <a href="https://codecov.io/gh/petrus-v/nextcloud-s3-backup">
     <img src="https://img.shields.io/codecov/c/github/petrus-v/nextcloud-s3-backup.svg?logo=codecov&logoColor=fff&style=flat-square" alt="Test coverage percentage">
   </a>

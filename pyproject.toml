@@ -1,57 +1,65 @@
-[tool.poetry]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
 name = "nextcloud-s3-backup"
 version = "0.3.0"
 description = "Nextcloud S3 primary storage incremental backup"
-authors = ["Pierre Verkest <pierreverkest84@gmail.com>"]
-license = "Apache Software License 2.0"
 readme = "README.md"
-repository = "https://github.com/petrus-v/nextcloud-s3-backup"
-documentation = "https://nextcloud-s3-backup.readthedocs.io"
+license = "Apache-2.0"
+requires-python = ">=3.13"
+authors = [
+    { name = "Pierre Verkest", email = "pierreverkest84@gmail.com" },
+]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Developers",
     "Natural Language :: English",
     "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Software Development :: Libraries",
 ]
-packages = [
-    { include = "nc_s3_backup", from = "src" },
+dependencies = [
+    "cloudpathlib[s3]>=0.21",
+    "psycopg2-binary>=2.9.10",
+    "pydantic>=2.10",
+    "pyyaml>=6.0",
 ]
 
-[tool.poetry.urls]
+[project.urls]
+Repository = "https://github.com/petrus-v/nextcloud-s3-backup"
+Documentation = "https://nextcloud-s3-backup.readthedocs.io"
 "Bug Tracker" = "https://github.com/petrus-v/nextcloud-s3-backup/issues"
-"Changelog" = "https://github.com/petrus-v/nextcloud-s3-backup/blob/main/CHANGELOG.md"
+Changelog = "https://github.com/petrus-v/nextcloud-s3-backup/blob/main/CHANGELOG.md"
 
-[tool.poetry.dependencies]
-python = "^3.7"
-s3path = {git="https://github.com/petrus-v/s3path.git", branch="master", extras=["factory"]}
-psycopg2-binary = "^2.9.5"
-pydantic = "^1.10.2"
-pyyaml = "^6.0"
-
-[tool.poetry.scripts]
+[project.scripts]
 nextcloud-s3-backup = "nc_s3_backup.cli:main"
 nextcloud-s3-backup-config = "nc_s3_backup.cli:config_helper"
 nextcloud-s3-backup-purge = "nc_s3_backup.cli:purge"
 
-[tool.poetry.group.dev.dependencies]
-pytest = "^7.0"
-pytest-cov = "^3.0"
-freezegun = "^1.2.2"
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "freezegun>=1.5",
+]
+docs = [
+    "myst-parser>=4.0",
+    "sphinx>=8.0",
+    "sphinx-rtd-theme>=3.0",
+]
 
-[tool.poetry.group.docs]
-optional = true
-
-[tool.poetry.group.docs.dependencies]
-myst-parser = ">=0.16"
-sphinx = ">=4.0"
-sphinx-rtd-theme = ">=1.0"
+[tool.hatch.build.targets.wheel]
+packages = ["src/nc_s3_backup"]
 
 [tool.semantic_release]
 branch = "main"
-version_toml = "pyproject.toml:tool.poetry.version"
-version_variable = "src/nc_s3_backup/__init__.py:__version__"
-build_command = "pip install poetry && poetry build"
+version_toml = ["pyproject.toml:project.version"]
+version_variables = ["src/nc_s3_backup/__init__.py:__version__"]
+build_command = "uv build"
 
 [tool.pytest.ini_options]
 addopts = "-v -Wdefault --cov=nc_s3_backup --cov-report=term-missing:skip-covered"
@@ -68,9 +76,16 @@ exclude_lines = [
     "raise NotImplementedError",
 ]
 
-[tool.isort]
-profile = "black"
-known_first_party = ["nc_s3_backup", "tests"]
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["nc_s3_backup", "tests"]
 
 [tool.mypy]
 check_untyped_defs = true
@@ -83,8 +98,7 @@ show_error_codes = true
 warn_unreachable = true
 warn_unused_ignores = true
 exclude = [
-    'docs/.*',
-    'setup.py',
+    "docs/.*",
 ]
 
 [[tool.mypy.overrides]]
@@ -94,7 +108,3 @@ allow_untyped_defs = true
 [[tool.mypy.overrides]]
 module = "docs.*"
 ignore_errors = true
-
-[build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"

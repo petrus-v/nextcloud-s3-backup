@@ -287,6 +287,34 @@ Boto3 doesn't seem to apply retry rules on that uri, so we implement one:
 - **s3_head_object_retries**: number retries allowed (default: `10`)
 - **s3_head_object_interval_s**: time to wait between two tries (default: `3.0` second)
 
+## Releasing
+
+Releases are created locally using [`bump-my-version`](https://callowayproject.github.io/bump-my-version/) and published to PyPI automatically via GitHub Actions ([PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/)) when a version tag (`v*`) is pushed and all CI checks (`lint`, `commitlint`, `test`) pass.
+
+1. Ensure `main` is up to date and tests pass:
+
+   ```bash
+   uv run pytest
+   ```
+
+2. Preview the version bump (`patch`, `minor`, or `major`):
+
+   ```bash
+   uvx bump-my-version bump minor --dry-run --verbose
+   ```
+
+3. Run the release bump. This updates `pyproject.toml`, `src/nc_s3_backup/__init__.py`, refreshes `uv.lock`, prepends the unreleased commits to `CHANGELOG.md` via `git-cliff`, creates the release commit, and tags it as `vX.Y.Z`:
+
+   ```bash
+   uvx bump-my-version bump minor
+   ```
+
+4. Push the commit and tag to trigger the PyPI & GitHub release workflow:
+
+   ```bash
+   git push origin main --follow-tags
+   ```
+
 ## Contributors ✨
 
 Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):

@@ -46,10 +46,10 @@ Ready to contribute? Here's how to set yourself up for local development.
    $ git clone git@github.com:your_name_here/nextcloud-s3-backup.git
    ```
 
-3. Install the project dependencies with [Poetry](https://python-poetry.org):
+3. Install the project dependencies with [uv](https://docs.astral.sh/uv/):
 
    ```shell
-   $ poetry install
+   $ uv sync --group dev
    ```
 
 4. Create a branch for local development:
@@ -63,19 +63,19 @@ Ready to contribute? Here's how to set yourself up for local development.
 5. When you're done making changes, check that your changes pass our tests:
 
    ```shell
-   $ poetry run pytest
+   $ uv run pytest
    ```
 
-6. Linting is done through [pre-commit](https://pre-commit.com). Provided you have the tool installed globally, you can run them all as one-off:
+6. Linting is done through [pre-commit](https://pre-commit.com). You can run all hooks as a one-off with `uvx`:
 
    ```shell
-   $ pre-commit run -a
+   $ uvx pre-commit run --all-files
    ```
 
    Or better, install the hooks once and have them run automatically each time you commit:
 
    ```shell
-   $ pre-commit install
+   $ uvx pre-commit install --hook-type pre-commit --hook-type commit-msg
    ```
 
 7. Commit your changes and push your branch to GitHub:
@@ -112,6 +112,11 @@ $ pytest tests
 
 ## Making a new release
 
-The deployment should be automated and can be triggered from the Semantic Release workflow in GitHub. The next version will be based on [the commit logs](https://python-semantic-release.readthedocs.io/en/latest/commit-log-parsing.html#commit-log-parsing). This is done by [python-semantic-release](https://python-semantic-release.readthedocs.io/en/latest/index.html) via a GitHub action.
+Releases are created locally with `bump-my-version` (which also updates `uv.lock` and `CHANGELOG.md` via `git-cliff`) and published to PyPI via GitHub Actions (Trusted Publishing) when a `v*` tag is pushed:
+
+```shell
+$ uvx bump-my-version bump minor
+$ git push origin main --follow-tags
+```
 
 [gh-issues]: https://github.com/petrus-v/nextcloud-s3-backup/issues

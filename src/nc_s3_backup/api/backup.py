@@ -1,6 +1,5 @@
 import hashlib
 import logging
-import os
 import shutil
 import statistics
 import time
@@ -246,10 +245,8 @@ class NextcloudS3Backup:
             if not repo_file:
                 return
         self._ensure_sha1_file_per_inode_exists(repo_file)
-        # from python 3.10 only
-        # local_file.hardlink_to(repo_file)
         local_file.parent.mkdir(parents=True, exist_ok=True)
-        os.link(repo_file, local_file)
+        local_file.hardlink_to(repo_file)
         return local_file
 
     @timer
@@ -262,8 +259,8 @@ class NextcloudS3Backup:
     @classmethod
     @timer
     def _compute_sha1(cls, file: Path) -> str:
-        # consider stream file as allowed from python 3.11
-        return f"SHA1:{hashlib.sha1(file.read_bytes()).hexdigest()}"  # nosec
+        with file.open("rb") as f:
+            return f"SHA1:{hashlib.file_digest(f, 'sha1').hexdigest()}"  # nosec
 
     @timer
     def _backup_file_with_sha1(
@@ -403,11 +400,11 @@ class NextcloudS3Backup:
             )
             if repo_file.exists():
                 downloading_path.unlink()
-                os.link(repo_file, etag_repo_file)
+                etag_repo_file.hardlink_to(repo_file)
             else:
                 downloading_path.rename(etag_repo_file)
                 repo_file.parent.mkdir(parents=True, exist_ok=True)
-                os.link(etag_repo_file, repo_file)
+                repo_file.hardlink_to(etag_repo_file)
         else:
             repo_file = self._find_sha1_from_inode(dir_config, etag_repo_file)
             if not repo_file or not repo_file.exists():
@@ -423,10 +420,10 @@ class NextcloudS3Backup:
                     # etag from sha1 as long snapshot files point to sha1 files
                     # we do not want to remove sha1
                     etag_repo_file.unlink()
-                    os.link(repo_file, etag_repo_file)
+                    etag_repo_file.hardlink_to(repo_file)
                 else:
                     repo_file.parent.mkdir(parents=True, exist_ok=True)
-                    os.link(etag_repo_file, repo_file)
+                    repo_file.hardlink_to(etag_repo_file)
             else:
                 sha1 = "".join(repo_file.parts[:2])
                 nc_file.checksum = f"SHA1:{sha1}"

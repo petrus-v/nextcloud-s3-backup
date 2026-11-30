@@ -602,3 +602,14 @@ def test_download_s3_file_uses_cloudpath_download_to(dao_mock, tmp_path):
     with mock.patch.object(S3Path, "download_to") as mock_download_to:
         nc_backup._download_s3_file(s3_path, dest)
         mock_download_to.assert_called_once_with(dest)
+
+
+def test_compute_sha1_streams_file(tmp_path):
+    sample = tmp_path / "sample.bin"
+    content = b"streaming sha1 test payload" * 1024
+    sample.write_bytes(content)
+    expected = f"SHA1:{hashlib.sha1(content).hexdigest()}"
+    with mock.patch.object(
+        Path, "read_bytes", side_effect=AssertionError("read_bytes should not be called")
+    ):
+        assert NextcloudS3Backup._compute_sha1(sample) == expected

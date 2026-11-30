@@ -2,12 +2,12 @@ import hashlib
 import os
 import shutil
 from datetime import datetime
-from os import stat_result
 from pathlib import Path
 from unittest import mock
 
 import pytest
 from botocore.exceptions import ClientError
+from cloudpathlib import S3Path
 from freezegun import freeze_time
 
 from nc_s3_backup.api.backup import (
@@ -19,29 +19,13 @@ from nc_s3_backup.api.config import NextcloudDirectoryConfig, NextCloudS3BackupC
 from nc_s3_backup.api.db import DaoNextcloudFiles, NextcloudFile
 
 
-@pytest.fixture()
-def patch_path_get(request):
-    """mimic s3 path .get method to download file but
-    from Windows or PosixPath used in unit test
-    """
-
-    def copy_file(self, dest):
-        shutil.copy(self, dest)
-
-    Path.copy = copy_file
-
-    def unpatch_pathlib():
-        Path.copy = None
-
-    request.addfinalizer(unpatch_pathlib)
-
-
 RAISED = 0
 
 
 @pytest.fixture()
-def patch_stat_result(request):
+def patch_stat_result(monkeypatch):
     def patching(etag_value, raising=None, exception=None):
+        global RAISED
         if not exception:
             exception = ClientError({}, "HeadObject")
 
@@ -53,15 +37,16 @@ def patch_stat_result(request):
                 raise exception
             return etag_value
 
-        stat_result.etag = etag
+        monkeypatch.setattr(Path, "etag", etag, raising=False)
         RAISED = 0
 
-        def unpatch_stat_result():
-            stat_result.etag = None
-
-        request.addfinalizer(unpatch_stat_result)
-
     return patching
+
+
+@pytest.fixture()
+def patch_path_get():
+    """Kept for fixture compatibility; local Path downloads now use shutil.copy."""
+    yield
 
 
 @mock.patch("nc_s3_backup.api.backup.NextcloudS3Backup._backup_file")
@@ -594,3 +579,26 @@ def test_current_backup_formatted_date(dao_mock):
     # next call should keep first time
     with freeze_time("1985-07-16 15:19"):
         assert nc_backup.current_backup_formatted_date == "15 at 14:18"
+
+
+@mock.patch("nc_s3_backup.api.db.Dao")
+def test_get_s3_stat_etag_strips_quotes(dao_mock, patch_stat_result, tmp_path):
+    patch_stat_result('"dd0a2a1748da571835f70c95340aa6a7-2"')
+    nc_backup = NextcloudS3Backup(
+        DaoNextcloudFiles("postgres://test"),
+        config=NextCloudS3BackupConfig(mapping=[], s3_head_object_interval_s=0.01),
+    )
+    assert nc_backup._get_s3_stat_etag(tmp_path) == "dd0a2a1748da571835f70c95340aa6a7-2"
+
+
+@mock.patch("nc_s3_backup.api.db.Dao")
+def test_download_s3_file_uses_cloudpath_download_to(dao_mock, tmp_path):
+    nc_backup = NextcloudS3Backup(
+        DaoNextcloudFiles("postgres://test"),
+        config=NextCloudS3BackupConfig(mapping=[]),
+    )
+    s3_path = S3Path("s3://test-bucket/urn:oid:42")
+    dest = tmp_path / "downloaded"
+    with mock.patch.object(S3Path, "download_to") as mock_download_to:
+        nc_backup._download_s3_file(s3_path, dest)
+        mock_download_to.assert_called_once_with(dest)

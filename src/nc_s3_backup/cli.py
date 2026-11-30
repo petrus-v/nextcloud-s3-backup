@@ -1,16 +1,14 @@
 import argparse
 import json
 import logging
+import logging.config
 import sys
-import threading
 from pathlib import Path
 
 import boto3
 from boto3.s3.transfer import TransferConfig
-from botocore.client import Config as BotoConfig
-from pydantic.json import pydantic_encoder
-from s3path import PureS3Path, register_configuration_parameter
-from uri_pathlib_factory import load_pathlib_monkey_patch
+from cloudpathlib import AnyPath, S3Client
+from pydantic import TypeAdapter
 from yaml import safe_dump, safe_load
 
 from nc_s3_backup.api.backup import (
@@ -22,8 +20,6 @@ from nc_s3_backup.api.config import NextcloudDirectoryConfig, NextCloudS3BackupC
 from nc_s3_backup.api.db import DaoNextcloudFiles
 
 logger = logging.getLogger(__name__)
-
-load_pathlib_monkey_patch()
 
 
 def logging_params(parser):
@@ -180,24 +176,18 @@ def s3_params(parser):
 
 
 def parse_setup_s3(arguments):
-    default_aws_s3_path = PureS3Path("/")
-    params = {}
-    if arguments.s3_endpoint_url:
-        params["endpoint_url"] = arguments.s3_endpoint_url
+    session_params = {}
     if arguments.s3_region_name:
-        params["region_name"] = arguments.s3_region_name
+        session_params["region_name"] = arguments.s3_region_name
     if arguments.s3_access_key_id:
-        params["aws_access_key_id"] = arguments.s3_access_key_id
+        session_params["aws_access_key_id"] = arguments.s3_access_key_id
     if arguments.s3_secret_access_key:
-        params["aws_secret_access_key"] = arguments.s3_secret_access_key
-
-    params["config"] = BotoConfig(signature_version="s3v4")
+        session_params["aws_secret_access_key"] = arguments.s3_secret_access_key
 
     KB = 1024
     MB = KB**2
-    GB = KB**3
 
-    transfert_config_params = dict(
+    transfer_config_params = dict(
         use_threads=not arguments.s3_no_threads,
         multipart_threshold=arguments.s3_multipart_threshold_mb * MB,
         multipart_chunksize=arguments.s3_multipart_chunksize_mb * MB,
@@ -212,44 +202,17 @@ def parse_setup_s3(arguments):
         io_chunksize=arguments.s3_io_chunksize_mb * MB,
     )
 
-    class ProgressPercentage:
-        """This is not working in multiprocessing
-        to be use with --mt-thread-size=1
-        """
+    client_kwargs = {
+        "boto3_transfer_config": TransferConfig(**transfer_config_params),
+    }
+    if arguments.s3_endpoint_url:
+        client_kwargs["endpoint_url"] = arguments.s3_endpoint_url
+    if session_params:
+        client_kwargs["boto3_session"] = boto3.Session(**session_params)
 
-        def __init__(self, filename):
-            self._filename = filename
-            self._size = filename.stat().st_size
-            self._seen_so_far = 0
-            self._lock = threading.Lock()
-
-        def __call__(self, bytes_amount):
-            # To simplify we'll assume this is hooked up
-            # to a single filename.
-            with self._lock:
-                self._seen_so_far += bytes_amount
-                percentage = (self._seen_so_far / self._size) * 100
-                sys.stdout.write(
-                    "\r%s  %.3f GB / %.3f GB  (%.2f%%)"
-                    % (
-                        self._filename,
-                        self._seen_so_far / GB,
-                        self._size / GB,
-                        percentage,
-                    )
-                )
-                sys.stdout.flush()
-
-    if params:
-        register_configuration_parameter(
-            default_aws_s3_path,
-            resource=boto3.resource("s3", **params),
-            parameters={
-                "StorageClass": "GLACIER",
-                "transfert_config": TransferConfig(**transfert_config_params),
-                "callback_class": ProgressPercentage if arguments.s3_progress else None,
-            },
-        )
+    client = S3Client(**client_kwargs)
+    client.set_as_default_client()
+    return client
 
 
 def parse_config(config_file):
@@ -300,7 +263,7 @@ def main(testing: bool = False):
     if errors > 0:
         # at least one error leaves unsuccessful program
         logger.error("%d file(s) didn't backup properly", errors)
-        exit(code="99")
+        sys.exit(99)
 
 
 def purge(testing: bool = False):
@@ -372,7 +335,7 @@ def config_helper():
     group.add_argument(
         "--bucket",
         dest="bucket",
-        type=Path,
+        type=AnyPath,
         help=(
             "S3 bucket uri. the root directory where are stored Nextcloud user "
             "storage. ie: s3://com.example.nextcloud/"
@@ -428,13 +391,9 @@ def config_helper():
                 backup_root_path=arguments.backup_root_path,
             )
         )
-    json_data = json.dumps(config, indent=2, default=pydantic_encoder)
-    print("# USE WITH CAUTION")
-    print(
-        "# There is an issue serialised s3path should "
-        "return path.as_uri() instead str(path)"
+    json_data = (
+        TypeAdapter(NextCloudS3BackupConfig).dump_json(config, indent=2).decode()
     )
-    print("# you should probably add s3:// again on bucket path!")
     if arguments.parser == "yaml":
         print(safe_dump(safe_load(json_data), indent=2))
     else:

@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import os
+import shutil
 import statistics
 import time
 from collections import namedtuple
@@ -10,7 +11,13 @@ from pathlib import Path
 from time import perf_counter
 from typing import Dict, List, Set
 
-from nc_s3_backup.api.config import NextcloudDirectoryConfig, NextCloudS3BackupConfig
+from cloudpathlib import CloudPath
+
+from nc_s3_backup.api.config import (
+    NextcloudDirectoryConfig,
+    NextCloudS3BackupConfig,
+    PathLike,
+)
 from nc_s3_backup.api.db import DaoNextcloudFiles, NextcloudFile
 
 logger = logging.getLogger(__name__)
@@ -246,8 +253,11 @@ class NextcloudS3Backup:
         return local_file
 
     @timer
-    def _download_s3_file(self, s3_path: Path, download_path: Path):
-        s3_path.copy(download_path)
+    def _download_s3_file(self, s3_path: PathLike, download_path: Path):
+        if isinstance(s3_path, CloudPath):
+            s3_path.download_to(download_path)
+        else:
+            shutil.copy(s3_path, download_path)
 
     @classmethod
     @timer
@@ -322,14 +332,15 @@ class NextcloudS3Backup:
 
     def _get_s3_stat_etag(
         self,
-        s3_path: Path,
+        s3_path: PathLike,
     ):
         """retry"""
         etag = None
         latest_exception = None
         for tries in range(0, self.config.s3_head_object_retries):
             try:
-                etag = s3_path.stat().etag
+                raw_etag = s3_path.etag
+                etag = raw_etag.strip('"') if raw_etag else raw_etag
                 break
             except Exception as ex:
                 logging.warning(
@@ -339,7 +350,7 @@ class NextcloudS3Backup:
                     self.config.s3_head_object_retries,
                     s3_path,
                     self.config.s3_head_object_interval_s,
-                    etag,
+                    ex,
                 )
                 latest_exception = ex
                 time.sleep(self.config.s3_head_object_interval_s)

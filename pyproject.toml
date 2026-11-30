@@ -55,6 +55,59 @@ docs = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/nc_s3_backup"]
 
+[tool.bumpversion]
+current_version = "0.3.0"
+parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
+serialize = ["{major}.{minor}.{patch}"]
+commit = true
+tag = true
+tag_name = "v{new_version}"
+tag_message = "Release v{new_version}"
+message = "chore(release): bump version {current_version} -> {new_version}"
+pre_commit_hooks = [
+    "uv lock --upgrade-package nextcloud-s3-backup",
+    "git add uv.lock",
+    "uvx git-cliff --unreleased --tag v{new_version} --prepend CHANGELOG.md",
+    "git add CHANGELOG.md",
+]
+
+[[tool.bumpversion.files]]
+filename = "src/nc_s3_backup/__init__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'
+
+[tool.git-cliff.changelog]
+header = "# Changelog\n\n"
+body = """
+{% if version %}\
+## {{ version }} ({{ timestamp | date(format="%Y-%m-%d") }})
+{% else %}\
+## [Unreleased]
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | upper_first }}
+{% for commit in commits %}
+* {{ commit.message | upper_first }}\
+{% endfor %}
+{% endfor %}
+"""
+trim = true
+
+[tool.git-cliff.git]
+conventional_commits = true
+filter_unconventional = false
+commit_parsers = [
+    { message = "^feat", group = "Features" },
+    { message = "^fix", group = "Bug Fixes" },
+    { message = "^refactor", group = "Refactor" },
+    { message = "^perf", group = "Performance" },
+    { message = "^docs", group = "Documentation" },
+    { message = "^build", group = "Build" },
+    { message = "^ci", group = "CI" },
+    { message = "^chore\\(release\\)", skip = true },
+    { message = "^chore|^style|^test", group = "Miscellaneous" },
+]
+
 [tool.pytest.ini_options]
 addopts = "-v -Wdefault --cov=nc_s3_backup --cov-report=term-missing:skip-covered"
 pythonpath = ["src"]

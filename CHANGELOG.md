@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.0.0 (2026-11-30)
+
+### Build
+
+* Migrate from poetry to uv and target python 3.13+
+* Add bump-my-version and git-cliff changelog configuration
+
+### CI
+
+* Update GitHub Actions and pre-commit for uv and Python 3.13-3.15
+* Upgrade GitHub Actions and python-semantic-release to v10.7.0
+* Release on version tags via PyPI Trusted Publishing
+* Use proper astral gh action version
+* Remove useless workflow used for issue/label management
+* Fix commitlint ESM config and drop macOS test runner
+
+### Documentation
+
+* Document release process with bump-my-version and uv
+* Update badges, installation instructions, and Read the Docs for uv
+
+### Features
+
+* Use hashlib.file_digest for streaming SHA1 and Path.hardlink_to
+
+### Miscellaneous
+
+* Simplify pre-commit hooks and enable ruff UP/C4/T10/S rules
+* Apply ruff lint/format fixes and fix README typo
+* Remove useless config file
+* Remove unused Sphinx docs and Read the Docs configuration
+
+### Refactor
+
+* Replace s3path with cloudpathlib[s3]
+* Replace deprecated argparse.FileType with Path
 ## v0.3.0 (2024-05-21)
 
 * document extra configuration file parameters

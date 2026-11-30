@@ -55,19 +55,6 @@ docs = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/nc_s3_backup"]
 
-[tool.semantic_release]
-version_toml = ["pyproject.toml:project.version"]
-version_variables = ["src/nc_s3_backup/__init__.py:__version__"]
-build_command = """
-pip install uv
-uv lock --upgrade-package nextcloud-s3-backup
-git add uv.lock
-uv build
-"""
-
-[tool.semantic_release.branches.main]
-match = "main"
-
 [tool.pytest.ini_options]
 addopts = "-v -Wdefault --cov=nc_s3_backup --cov-report=term-missing:skip-covered"
 pythonpath = ["src"]

@@ -9,6 +9,7 @@ from nc_s3_backup.api.backup import (
     SNAPSHOT_DIRNAME,
     NextcloudS3Backup,
 )
+from nc_s3_backup.api.config import NextCloudS3BackupConfig
 from nc_s3_backup.api.db import NextcloudFile
 from nc_s3_backup.cli import parse_config
 
@@ -333,3 +334,34 @@ def test_purge_etag(
     assert all(not (tmp / f).exists() for f in expected_missing_files), (
         f"Following file is present but expected missing: {[f for f in expected_missing_files if (tmp / f).exists()]!r}"
     )
+
+
+def test_purge_empty_mapping():
+    backup = NextcloudS3Backup(
+        dao=None,
+        config=NextCloudS3BackupConfig(mapping=[]),
+    )
+    backup.purge()
+
+
+def test_purge_total_log_aggregates_all_root_paths(tmpdir, config, sha1_files, caplog):
+    tmp = Path(str(tmpdir))
+    # Remove snapshots in both backup/data and backup/sensitive_data so both root paths purge files:
+    # backup/data purges 3 sha1 (abc, def, ghi) + 1 etag (abc) = 4 files
+    # backup/sensitive_data purges 3 sha1 (rst, uvw, xyz) + 1 etag (opq) = 4 files
+    # Total across both root paths = 8 files
+    for rm_dir in [
+        "backup/data/snapshots/20230103",
+        "backup/data/snapshots/20230104",
+        "backup/data/snapshots/20230105",
+        "backup/sensitive_data/snapshots/20230105",
+    ]:
+        shutil.rmtree(tmp / rm_dir)
+
+    backup = NextcloudS3Backup(dao=None, config=config)
+    with caplog.at_level("INFO"):
+        backup.purge()
+
+    total_logs = [r.message for r in caplog.records if "Total purged:" in r.message]
+    assert len(total_logs) == 1
+    assert "Total purged: 8 file(s) removed" in total_logs[0]

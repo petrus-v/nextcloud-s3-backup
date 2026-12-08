@@ -101,7 +101,8 @@ class NextcloudS3Backup:
 
     @timer
     def purge(self):
-        purged = []
+        purged_sha1: list[PurgedFile] = []
+        purged_etag: list[PurgedFile] = []
         logger.info("Purging %d directories", len(self.distinct_backup_root_paths))
         for root_path in self.distinct_backup_root_paths:
             snapshots_inodes = self._get_inodes(root_path / SNAPSHOT_DIRNAME)
@@ -112,9 +113,9 @@ class NextcloudS3Backup:
                 "**SHA1** Directory: %s - %d file(s) removed that represent %.3f GB",
                 root_path,
                 len(repo_purged),
-                sum([f.size for f in repo_purged]),
+                sum(f.size for f in repo_purged),
             )
-            purged.extend(repo_purged)
+            purged_sha1.extend(repo_purged)
             # purging etag separately because:
             # * sha1 and etags are hard linked to and we just purge sha1
             #   files that are not present in snapshots
@@ -126,13 +127,14 @@ class NextcloudS3Backup:
                 "**Etag** Directory: %s - %d file(s) removed that represent %.3f GB",
                 root_path,
                 len(etag_purged),
-                sum([f.size for f in etag_purged]),
+                sum(f.size for f in etag_purged),
             )
+            purged_etag.extend(etag_purged)
         self.print_timer_info()
         logger.info(
             "Total purged: %d file(s) removed that represent %.3f GB",
-            len(repo_purged) + len(etag_purged),
-            sum([f.size for f in repo_purged]),
+            len(purged_sha1) + len(purged_etag),
+            sum(f.size for f in purged_sha1),
         )
 
     @timer

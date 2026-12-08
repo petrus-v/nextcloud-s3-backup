@@ -125,14 +125,14 @@ class DaoNextcloudFiles(Dao):
             FROM oc_filecache
             WHERE storage=%(storage_id)s
                 AND path ILIKE %(path)s
-                AND mimetype NOT IN %(excluded_mimetype)s
+                AND mimetype <> ALL(%(excluded_mimetype)s)
         """
         self._cr.execute(
             query,
             {
                 "storage_id": storage_id,
                 "path": search_path,
-                "excluded_mimetype": tuple(excluded_mimetype),
+                "excluded_mimetype": list(excluded_mimetype),
             },
         )
         return [NextcloudFile(*r) for r in self._cr.fetchall()]

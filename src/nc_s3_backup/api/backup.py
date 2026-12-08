@@ -426,7 +426,7 @@ class NextcloudS3Backup:
                     repo_file.parent.mkdir(parents=True, exist_ok=True)
                     repo_file.hardlink_to(etag_repo_file)
             else:
-                sha1 = "".join(repo_file.parts[:2])
+                sha1 = f"{repo_file.parent.name}{repo_file.name}"
                 nc_file.checksum = f"SHA1:{sha1}"
 
         return repo_file

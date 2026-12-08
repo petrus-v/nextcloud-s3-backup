@@ -614,3 +614,53 @@ def test_compute_sha1_streams_file(tmp_path):
         side_effect=AssertionError("read_bytes should not be called"),
     ):
         assert NextcloudS3Backup._compute_sha1(sample) == expected
+
+
+@mock.patch("nc_s3_backup.api.db.Dao")
+def test_backup_with_existing_etag_extracts_full_sha1_checksum(dao_mock, tmp_path):
+    content = b"existing etag linked to sha1 repo file"
+    expected_sha1 = hashlib.sha1(content).hexdigest()
+    etag_value = "dd0a2a1748da571835f70c95340aa6a7-2"
+
+    root_backup = tmp_path / "var" / "backup"
+    sha1_file = (
+        root_backup
+        / REPOSITORY_DIRNAME
+        / "sha1"
+        / expected_sha1[:2]
+        / expected_sha1[2:]
+    )
+    sha1_file.parent.mkdir(parents=True, exist_ok=True)
+    sha1_file.write_bytes(content)
+
+    etag_file = (
+        root_backup / REPOSITORY_DIRNAME / "etag" / etag_value[:2] / etag_value[2:]
+    )
+    etag_file.parent.mkdir(parents=True, exist_ok=True)
+    etag_file.hardlink_to(sha1_file)
+
+    dir_config = NextcloudDirectoryConfig(
+        storage_id=2,
+        user_name="pverkest",
+        bucket=tmp_path / "bucket",
+        nextcloud_path="files/",
+        backup_root_path=root_backup,
+    )
+    nc_file = NextcloudFile(
+        fileid=33,
+        storage=2,
+        path="files/doc.txt",
+        checksum="",
+        size=len(content),
+    )
+    nc_backup = NextcloudS3Backup(
+        DaoNextcloudFiles("postgres://test"),
+        config=NextCloudS3BackupConfig(mapping=[dir_config]),
+    )
+    nc_backup.populate_sha1_file_per_inode(dir_config)
+
+    repo_file = nc_backup._backup_file_with_etag(
+        nc_file, dir_config, dir_config.bucket / "urn:oid:33", f"ETAG:{etag_value}"
+    )
+    assert repo_file == sha1_file
+    assert nc_file.checksum == f"SHA1:{expected_sha1}"

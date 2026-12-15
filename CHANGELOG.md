@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.1 (2026-12-15)
+
+### Bug Fixes
+
+* Accumulate purge totals across all root paths and handle empty mapping
+* Extract sha1 from repo_file parent and name instead of first two parts
+* Use <> ALL() instead of NOT IN for excluded_mimetype_ids SQL filter
 ## v1.0.0 (2026-11-30)
 
 ### Build
